@@ -5217,7 +5217,7 @@
 
   // (v27) 앱 버전 — 배포 시 이 값을 올리고, Firestore config/appVersion 문서의 version 필드도 같이 갱신
   //        사용자 브라우저 버전이 Firestore의 최신 버전과 다르면 노란 배너로 새로고침 안내
-  const APP_VERSION = 'v125';
+  const APP_VERSION = 'v126';
   // 디버깅용으로 전역에 노출
   window.APP_VERSION = APP_VERSION;
 
@@ -27182,10 +27182,14 @@
   };
 
   // (v110) 이름 비교: 공백 제거 + 끝의 '님' 한 글자 제거 + 소문자 ("홍길동님" = "홍길동")
-  function _depNorm(s) { return String(s || '').replace(/\s+/g, '').replace(/님$/, '').toLowerCase().trim(); }
+  // (v126) 특수문자(. _ / ( ) 등)도 제거 — 입금자·접수자 이름 양쪽에 똑같이 적용되므로 비교 결과는 일관됨
+  function _depNorm(s) { return String(s || '').replace(/\s+/g, '').replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '').replace(/님$/, '').toLowerCase().trim(); }
   // (v110) 입금자명 = 성함 + 휴대폰 뒤 4자리 ("홍길동1234"). 끝 4자리 숫자가 있으면 분리, 없으면 이름만.
   function _depSplit(s) {
-    const t = String(s || '').replace(/\s+/g, '');
+    // (v126) 괄호 메모 "(국기도장)" 제거(숫자만 든 괄호는 번호이므로 유지) + 특수문자 제거: 홍길동.1234 / 홍길동(1234) / 홍길동_1234 / 홍길동/1234
+    const t = String(s || '').replace(/\s+/g, '').replace(/[(（][^)）\d]*[)）]/g, '').replace(/[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
+    const lead = /^(\d{3,})(\D.*)$/.exec(t);   // (v126) 번호가 앞에 붙은 경우: 1234홍길동
+    if (lead) return { base: _depNorm(lead[2]), l4: (lead[1].length >= 4 ? lead[1].slice(-4) : '') };
     const m = /^(.*\D)(\d{3,})$/.exec(t);   // (v122) 010 등 앞자리가 붙어도 이름/끝4자리 분리
     return m ? { base: _depNorm(m[1]), l4: (m[2].length >= 4 ? m[2].slice(-4) : '') } : { base: _depNorm(t), l4: '' };
   }
