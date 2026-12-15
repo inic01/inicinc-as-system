@@ -5217,7 +5217,7 @@
 
   // (v27) 앱 버전 — 배포 시 이 값을 올리고, Firestore config/appVersion 문서의 version 필드도 같이 갱신
   //        사용자 브라우저 버전이 Firestore의 최신 버전과 다르면 노란 배너로 새로고침 안내
-  const APP_VERSION = 'v127';
+  const APP_VERSION = 'v128';
   // 디버깅용으로 전역에 노출
   window.APP_VERSION = APP_VERSION;
 
@@ -19877,6 +19877,11 @@
     if (c.minwon === true) {
       statusLabelHtml += `<span class="card-status-label status-민원">🚩 민원<button type="button" class="card-status-clear-btn" onclick="event.stopPropagation();dashClearStatus('${cardDocId}','minwon')" title="민원 해제">×</button></span>`;
     }
+    // (v128) 수리대기 전환 요청 칩
+    if (typeof window.swState === 'function') {
+      const _sw = window.swState(c);
+      if (_sw) statusLabelHtml += window.swChipHtml(_sw);
+    }
     // 장기미입금 칩 — 입금대기 7일 이상 경과 시 자동 표시
     if (c.stage === '입금대기' && typeof daysInDepositPending === 'function') {
       const _overdueDays = daysInDepositPending(c);
@@ -20524,6 +20529,8 @@
       (boxFeeAmt ? `<tr><td>박스비</td><td class="qty"></td><td class="amt">${won(boxFeeAmt)}</td></tr>` : '');
     const badge = isFree ? '<span class="badge">보증기간 내 무상</span>' : '<span class="badge paid">유상 수리</span>';
 
+    // (v128) 고객의 소리 QR (2cm) — 이미지를 코드에 직접 넣어 인쇄 때 빠지지 않게 한다
+    const _VOC_QR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAU8AAAFPAQAAAADltnFfAAACPklEQVR42u1bMZKjQAzsNlThDP/A+xPuZ8AL9kvmJ/ADyHAV0Bdoxnjrkk0ukEsTYeioVZJarTGFXx5d8OsTUJy8VtJYSDoAQNoAUI/8lUeQ5Qx6lyTpAeD+ZJfiyEpdfQCVfZ2DLH/QneQFAPhViDegWSG9xZjsgizX0KkEQPVXYCrRzkHWh0DvT2oGmhVsJN6CLM/iKffYKukoSjIdNVOP3GNDPDlWxbhvaC2ar8dQxV4D+3Zw34D6n+S1E4F1V4q3c44F2pmSBKRSbN/aCKw/6JTa6ArL2J0kzaCwAg0bgoIsbwbFhp7pVFkKkyVQH2gWatwZBoU/qMY9t1Jgz+OOxt1CfQW/CnXLJchyBiVLACKvkCSyUH9NRmOyFDegPoIsb6p4LKQZaGx47UBrt8qPGgt1dYgnl9D6wHA15yml6UBqTuJpZ5Rin85TB6BZARTqfs6xjyoBwqDwZ1BsaG1tJ6X6e1qKqSqHQeFQPJ27OmCntJNkHmn/ABpK9IxS7BHaThcMtfgFYLFXE9mlUoyYY71aiq05TxqBVoct2q3zAlGK3UILdQvJOpmHadGeVLElb1iKHp0nALWkFWye1HRBk2xj01FZNgdZ3pwnZvNQQ4n+ZsPrZLbxcCZvkOX3BsXbov3cx6bkjR7r95ZiXtA1C008iSSDrA+A7tQs0iafdn55xVIsAXxBy58/C2HhgSc1lVv/faRwl6jnIMtvj017nCyFXzsfoI1bip9wS1Er3t/GnSeHUMaf3f4L9C9dFdYUbfNkewAAAABJRU5ErkJggg==';
     const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <title>수리내역서 ${esc(c.id || '')}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
@@ -20566,6 +20573,11 @@
   .total .right{display:flex;align-items:center;gap:12px;}
   .badge{display:inline-block;border-radius:4px;padding:3px 10px;font-size:11.5px;font-weight:700;background:var(--accent-soft);color:var(--accent);}
   .badge.paid{background:var(--warn-bg);color:var(--warn-ink);}
+  .voc{margin-top:16px;display:flex;align-items:center;gap:14px;border:1px solid var(--accent-soft);background:var(--head);border-radius:8px;padding:10px 14px;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .voc .qr{flex:0 0 20mm;width:20mm;height:20mm;image-rendering:pixelated;background:#fff;display:block;}
+  .voc .vt1{font-size:14px;font-weight:700;color:var(--ink);}
+  .voc .vt2{font-size:12.5px;color:var(--ink);margin-top:1px;}
+  .voc .vt3{font-size:11.5px;color:var(--muted);margin-top:2px;}
   .contact{margin-top:20px;padding-top:12px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:12px;color:var(--muted);}
   .contact .dot{opacity:.5;} .contact b{color:var(--ink);}
   /* (v90) 여백 0 — 크롬이 넣는 머리글(제목·날짜)·바닥글(사이트 주소·쪽번호) 자리를 없앤다.
@@ -20608,6 +20620,14 @@
   <div class="total">
     <div class="lab">고객 청구 금액</div>
     <div class="right">${badge}<span class="val">${won(total)}</span></div>
+  </div>
+  <div class="voc">
+    <img class="qr" src="${_VOC_QR}" alt="QR">
+    <div class="vt">
+      <div class="vt1">아이닉 고객의 소리</div>
+      <div class="vt2">칭찬도, 아쉬웠던 점도 소중한 의견으로 남겨주세요.</div>
+      <div class="vt3">QR 스캔 → 칭찬해요·개선해주세요 · 회원 로그인 후 작성</div>
+    </div>
   </div>
   <div class="contact">
     <span>문의 · 아이닉 고객센터 <b>1800-8515</b> (평일 10:00~17:00)</span>
@@ -21480,6 +21500,7 @@
           <span style="font-size:11px;font-weight:400;color:#94a3b8;">조회만 가능 — 액션 버튼은 권한이 있는 사용자에게만 표시됩니다</span>
         </div>
       `;
+      if (typeof window.swMountEngineer === 'function') window.swMountEngineer(c, btnsEl);   // (v128) 수리대기 전환 요청
       renderDeleteButton(c);
       return;
     }
@@ -21565,9 +21586,18 @@
           bg: '#1D9E75',
           action: () => dashActionRepairDone(c)
         });
+        // (v128) 전환 수락으로 돌아온 무상 건 — 부품·내용을 고치고 수정된 수리내역서를 다시 출력
+        if (!isPaid && lastToRepair && lastToRepair.action === '전환수락') {
+          buttons.push({
+            id: 'actEditSwAccepted',
+            label: '✏️ 수리 정보 수정 (부품·내용 수정 후 수리내역서 재출력)',
+            bg: '#3b82f6',
+            action: () => dashActionEnterEditMode(c, 'free')
+          });
+        }
         // [✏️ 수리 정보 수정] - 유상은 (추가 부품·입금 안내), 1회 한정
         if (isPaid) {
-          if (alreadyExtraPaid) {
+          if (alreadyExtraPaid && !(lastToRepair && lastToRepair.action === '전환수락')) {   // (v128) 전환 수락으로 돌아온 건은 1회 한정과 무관하게 수정 가능
             buttons.push({
               id: 'actExtraPayDone',
               label: '⚠️ 이미 추가입금 안내됨 (1회 한정)',
@@ -21781,6 +21811,25 @@
       });
     }
 
+    // (v128) 수리대기 전환 요청이 걸린 해피콜대기 건 — 해피콜완료 계열 버튼은 잠그고 [수락]/[거절]을 맨 위에 둔다
+    let _swPending = null;
+    if (stage === '해피콜대기' && typeof window.swState === 'function') {
+      const _s = window.swState(c);
+      if (_s && _s.kind === 'pending') {
+        _swPending = _s;
+        // 요청 중에는 해피콜완료 계열만 잠긴 채로 남기고, 재검수요청 등 다른 버튼은 숨긴다
+        const _swLockIds = ['actPaidHappycallDone', 'actFreeHCToDeposit', 'actHairDryerToProcess', 'actHappycallDone'];
+        buttons = buttons.filter(b => _swLockIds.includes(b.id));
+        buttons.forEach(b => {
+          b.disabled = true;
+          b.label += ' (전환 요청 처리 후 가능)';
+        });
+        buttons.unshift(
+          { id: 'actSwAccept', label: '✔ 수락 → 수리대기로 이동', bg: '#d97706', action: () => window.dashSwAccept(c) },
+          { id: 'actSwReject', label: '✖ 거절 (사유 입력)', bg: '#6b7280', needsNote: true, action: () => window.dashSwRejectOpen(c) }
+        );
+      }
+    }
     if (typeof window.depSwapPayButtons === 'function') window.depSwapPayButtons(c, buttons);   // (v110) 입금내역 확인 필요
     if (buttons.length === 0) {
       btnsEl.innerHTML = '';
@@ -21823,6 +21872,9 @@
       const el = document.getElementById(b.id);
       if (el) el.addEventListener('click', b.action);
     });
+
+    // (v128) 수리대기 전환 요청 안내 박스(해피콜) / 마스터의 요청 버튼
+    if (typeof window.swMountHappycall === 'function') window.swMountHappycall(c, btnsEl, _swPending);
 
     // 🗑️ 접수 삭제 버튼 (조장+ 권한)
     renderDeleteButton(c);
@@ -28085,6 +28137,192 @@
     });
   }
 
+  // ==================== 수리대기 전환 요청 (v128) ====================
+  // 엔지니어가 [해피콜대기] AS 건을 수리대기로 되돌려 달라고 요청 → 해피콜팀(+마스터)이 [수락]하면 이동, [거절]하면 사유가 돌아온다.
+  // 새 저장 구조 없이 statusHistory의 action 값(전환요청 / 전환수락 / 전환거절)으로만 기록한다.
+  const SW_ACTIONS = ['전환요청', '전환수락', '전환거절'];
+  const SW_REASONS = ['추가 전달사항 있음', '상태를 잘못 바꿈', '재점검 필요', '기타'];
+
+  function swIsHcSide() {
+    const role = window._currentUserRole || '';
+    const team = window._currentUserTeam || '';
+    return team === '해피콜팀' || role === 'happycall' || role === 'happycall_grouplead';
+  }
+  // 요청: 엔지니어 쪽(엔지니어·조장·파트장, 해피콜팀 아님) + 마스터. QA는 제외
+  function swCanRequest() {
+    const role = window._currentUserRole || '';
+    if (role === 'master' || (window.isMasterBypassSession && window.isMasterBypassSession())) return true;
+    if (swIsHcSide()) return false;
+    return ['engineer', 'teamlead', 'partlead', 'grouplead'].includes(role);
+  }
+  function swParse(note) {
+    const m = /^\[([^\]]+)\]\s*([\s\S]*)$/.exec(note || '');
+    return m ? { why: m[1], txt: m[2] } : { why: '', txt: note || '' };
+  }
+  function swWho(e) { return (window.getDisplayName ? window.getDisplayName(e && e.changedBy) : (e && e.changedBy)) || '-'; }
+
+  // 지금 이 건의 전환 요청 상태 — statusHistory를 뒤에서부터 읽어 판단한다 (따로 저장하지 않음)
+  window.swState = function(c) {
+    if (!c || c.type !== 'AS') return null;
+    const h = Array.isArray(c.statusHistory) ? c.statusHistory : [];
+    const stage = c.stage || '';
+    for (let i = h.length - 1; i >= 0; i--) {
+      const e = h[i];
+      if (!e) continue;
+      if (SW_ACTIONS.includes(e.action)) {
+        let req = null;
+        if (e.action === '전환요청') req = e;
+        else { for (let j = i - 1; j >= 0; j--) { if (h[j] && h[j].action === '전환요청') { req = h[j]; break; } } }
+        if (e.action === '전환요청' && stage === '해피콜대기') return { kind: 'pending', entry: e, req: e };
+        if (e.action === '전환거절' && stage === '해피콜대기') return { kind: 'rejected', entry: e, req: req };
+        if (e.action === '전환수락' && stage === '수리대기') return { kind: 'accepted', entry: e, req: req };
+        return null;
+      }
+      if (e.fromStage && e.toStage && e.fromStage !== e.toStage) return null;   // 그 뒤에 다른 단계 이동이 있었다
+    }
+    return null;
+  };
+
+  window.swChipHtml = function(sw) {
+    const st = 'font-weight:800;';
+    if (sw.kind === 'pending')  return `<span class="card-status-label" style="background:#ffedd5;color:#c2410c;${st}">🔁 전환 요청 중</span>`;
+    if (sw.kind === 'accepted') return '';   // 수락 표시는 actionStatus 라벨 '수리전환완료' 하나만 쓴다
+    return `<span class="card-status-label" style="background:#ffe4e6;color:#9f1239;${st}">✖ 요청 거절됨</span>`;
+  };
+
+  // 기록 1개만 추가한다 (단계는 그대로). arrayUnion이라 동시에 다른 사람이 저장해도 기존 기록이 사라지지 않는다.
+  async function swPostNote(c, entry) {
+    await updateDoc(doc(db, 'cases', (c._docId || c.id)), { statusHistory: arrayUnion(entry), updatedAt: serverTimestamp() });
+  }
+  function swEntry(action, note, role) {
+    return {
+      changedAt: new Date().toISOString(), changedBy: NAS_USER || '관리자', role: role,
+      fromStage: '해피콜대기', toStage: '해피콜대기', fromStatus: '', toStatus: '', note: note, action: action,
+    };
+  }
+
+  function swBox(kind, title, body) {
+    const col = kind === 'rej' ? ['#fecdd3', '#fff1f2', '#9f1239'] : ['#fdba74', '#fff7ed', '#7c2d12'];
+    return `<div style="width:100%;padding:12px 14px;border:1.5px solid ${col[0]};background:${col[1]};border-radius:10px;font-size:13px;color:${col[2]};line-height:1.5;box-sizing:border-box;">
+      <b>${title}</b>
+      <div style="margin-top:6px;color:#1f2937;white-space:pre-wrap;">${escapeHtml(body)}</div></div>`;
+  }
+
+  // 요청 보내기 영역(거절 안내·대기 안내 포함)
+  function swMountRequestUI(c, btnsEl, waitInfo) {
+    const sw = window.swState(c);
+    const wrap = document.createElement('div');
+    wrap.id = 'swReqWrap';
+    wrap.style.cssText = 'width:100%;display:flex;flex-direction:column;gap:10px;';
+    let html = '';
+    if (sw && sw.kind === 'pending') {
+      if (!waitInfo) return;
+      const p = swParse(sw.entry.note);
+      html += swBox('req', '🔁 수리대기 전환 요청 중 — 해피콜 담당자가 [수락]하면 이 건이 수리대기로 돌아옵니다.', `[${p.why}] ${p.txt}`.trim());
+      html += '<button type="button" disabled style="width:100%;padding:14px 16px;background:#e5e7eb;color:#6b7280;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:not-allowed;font-family:inherit;">요청 보냄 · 수락 대기</button>';
+      wrap.innerHTML = html;
+      btnsEl.appendChild(wrap);
+      return;
+    }
+    if (sw && sw.kind === 'rejected') {
+      html += swBox('rej', `✖ 전환 요청이 거절되었습니다 · ${escapeHtml(swWho(sw.entry))}`, sw.entry.note || '');
+    }
+    html += `<button type="button" id="swReqOpen" style="width:100%;padding:14px 16px;background:#ea580c;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">↩ 수리대기로 전환 요청 (사유 필수)</button>
+      <div id="swReqPanel" style="display:none;padding:14px;border:1.5px solid #fdba74;border-radius:10px;background:#fffaf5;">
+        <label style="font-size:12px;font-weight:700;color:#7c2d12;">사유</label>
+        <select id="swReqWhy" style="width:100%;margin:4px 0 10px;padding:9px;border:1.5px solid #fdba74;border-radius:8px;font-size:14px;font-family:inherit;">
+          <option value="">선택하세요</option>${SW_REASONS.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('')}
+        </select>
+        <label style="font-size:12px;font-weight:700;color:#7c2d12;">해피콜에 전달할 내용 <span style="font-weight:500;color:#9a3412;">(사유가 '기타'면 필수)</span></label>
+        <textarea id="swReqTxt" rows="3" placeholder="예) 고객이 구성품 1개 추가를 원해서 다시 수리 정보를 고쳐야 합니다" style="width:100%;margin:4px 0 10px;padding:9px;border:1.5px solid #fdba74;border-radius:8px;font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box;"></textarea>
+        <button type="button" id="swReqSend" style="width:100%;padding:12px;background:#ea580c;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">요청 보내기</button>
+      </div>`;
+    wrap.innerHTML = html;
+    btnsEl.appendChild(wrap);
+    wrap.querySelector('#swReqOpen').addEventListener('click', () => {
+      const p = wrap.querySelector('#swReqPanel');
+      p.style.display = p.style.display === 'none' ? '' : 'none';
+    });
+    wrap.querySelector('#swReqSend').addEventListener('click', async (ev) => {
+      const why = wrap.querySelector('#swReqWhy').value;
+      const txt = wrap.querySelector('#swReqTxt').value.trim();
+      if (!why) { showToast('사유를 선택하세요', 'error'); return; }
+      if (why === '기타' && !txt) { showToast("사유가 '기타'이면 전달할 내용을 적어 주세요", 'error'); wrap.querySelector('#swReqTxt').focus(); return; }
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        await swPostNote(c, swEntry('전환요청', `[${why}] ${txt}`.trim(), swIsHcSide() ? 'happycall' : 'engineer'));
+        showToast('수리대기 전환 요청을 보냈습니다 — 해피콜 담당자의 수락을 기다립니다', 'success');
+        dashCloseModal();
+      } catch (e) {
+        console.error('전환 요청 실패:', e);
+        showToast('요청 실패: ' + (e.message || e), 'error');
+        btn.disabled = false;
+      }
+    });
+  }
+
+  // 엔지니어(잠금 화면): 해피콜대기 AS 건에서만
+  window.swMountEngineer = function(c, btnsEl) {
+    if (!c || c.type !== 'AS' || (c.stage || '') !== '해피콜대기' || !swCanRequest()) return;
+    swMountRequestUI(c, btnsEl, true);
+  };
+
+  // 해피콜(+마스터): 요청이 걸려 있으면 안내 박스, 마스터는 요청도 가능(없을 때)
+  window.swMountHappycall = function(c, btnsEl, pending) {
+    if (!c || c.type !== 'AS' || (c.stage || '') !== '해피콜대기') return;
+    if (pending) {
+      const p = swParse(pending.entry.note);
+      btnsEl.insertAdjacentHTML('afterbegin', swBox('req', `🔁 엔지니어의 수리대기 전환 요청 · ${escapeHtml(swWho(pending.entry))} · ${escapeHtml(dashFormatTime(pending.entry.changedAt))}`, `[${p.why}] ${p.txt}`.trim()));
+      return;
+    }
+    if (swCanRequest()) swMountRequestUI(c, btnsEl, false);
+  };
+
+  window.dashSwAccept = async function(c) {
+    const extra = dashGetActionNote();
+    await dashApplyStageChange(c, '수리대기', {
+      note: '수리대기로 전환 수락' + (extra ? ' — ' + extra : ''),
+      newStatus: '',
+      role: 'happycall',
+      actionLabel: '전환수락',
+      actionStatusOp: 'replace-on-reinspect',     // 이전 "수리완료" 표시는 무효 → "수리전환완료"로 교체
+      actionStatusValue: '수리전환완료',
+    });
+  };
+
+  // 거절: [거절] 버튼을 누르면 그 자리에 사유 입력칸이 열리고, [거절 보내기]로 확정한다
+  window.dashSwRejectOpen = function(c) {
+    const old = document.getElementById('swRejPanel');
+    if (old) { old.style.display = old.style.display === 'none' ? '' : 'none'; return; }
+    const btn = document.getElementById('actSwReject');
+    if (!btn) return;
+    btn.insertAdjacentHTML('afterend', '<div id="swRejPanel" style="width:100%;border:1px dashed #f59e0b;border-radius:10px;padding:10px;background:#fffdf7;box-sizing:border-box;">'
+      + '<label style="display:block;font-weight:700;margin-bottom:4px;font-size:12.5px;">거절 사유 (엔지니어에게 보임)</label>'
+      + '<textarea id="swRejTxt" rows="3" placeholder="예) 이미 고객과 통화 완료 — 추가 내용은 출고 메모로 전달했습니다" style="width:100%;border:1px solid #d1d5db;border-radius:8px;padding:8px;font-family:inherit;font-size:13px;resize:vertical;box-sizing:border-box;"></textarea>'
+      + '<button type="button" id="swRejSend" style="width:100%;margin-top:8px;padding:12px;background:#fff;border:1px solid #e11d48;color:#e11d48;border-radius:8px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;">거절 보내기</button></div>');
+    document.getElementById('swRejSend').addEventListener('click', () => window.dashSwReject(c));
+    const ta = document.getElementById('swRejTxt'); if (ta) ta.focus();
+  };
+
+  window.dashSwReject = async function(c) {
+    const ta = document.getElementById('swRejTxt');
+    const note = ta ? ta.value.trim() : '';
+    if (!note) {
+      showToast('거절 사유를 입력해주세요 (엔지니어에게 전달됩니다)', 'error');
+      if (ta) ta.focus();
+      return;
+    }
+    try {
+      await swPostNote(c, swEntry('전환거절', note, 'happycall'));
+      showToast('요청을 거절했습니다 — 사유가 엔지니어에게 전달됩니다', 'success');
+      dashCloseModal();
+    } catch (e) {
+      console.error('전환 거절 실패:', e);
+      showToast('거절 실패: ' + (e.message || e), 'error');
+    }
+  };
+
   // 액션: 재검수요청 → 수리대기 (사유 필수, 기존 "수리완료" 제거 후 "재검수요청" 추가)
   async function dashActionReinspect(c) {
     const note = dashGetActionNote();
@@ -28834,6 +29072,9 @@
     const isPaid = mode === 'paid';
     const isExchangeReturn = (mode === 'return' || mode === 'exchange');
 
+    // (v128) 전환 수락으로 돌아온 건이면 제목을 구분한다
+    const _bnLast = (Array.isArray(c.statusHistory) ? c.statusHistory : []).filter(h => h && h.toStage === '수리대기').slice(-1)[0];
+    const _bnFromSw = !!(_bnLast && _bnLast.action === '전환수락');
     // (v21) 무상 모드: 가장 최근 재검수요청 사유 추출 (statusHistory에서)
     let lastReinspectReason = '';
     if (!isPaid && Array.isArray(c.statusHistory)) {
@@ -28849,7 +29090,7 @@
 
     bannerEl.innerHTML = `
       <div style="font-weight:700;margin-bottom:6px;font-size:14px;">
-        🔧 ${escapeHtml(c.id)} ${isExchangeReturn ? (mode === 'return' ? '반품 접수폼으로 수리정보 불러오기' : '교환 접수폼으로 수리정보 불러오기') : isPaid ? '수리 정보 수정 — 추가 부품·입금 안내' : '수리 정보 수정 — 재검수 추가 점검'}
+        🔧 ${escapeHtml(c.id)} ${isExchangeReturn ? (mode === 'return' ? '반품 접수폼으로 수리정보 불러오기' : '교환 접수폼으로 수리정보 불러오기') : isPaid ? '수리 정보 수정 — 추가 부품·입금 안내' : (_bnFromSw ? '수리 정보 수정 — 전환 수락 후 부품·내용 수정' : '수리 정보 수정 — 재검수 추가 점검')}
       </div>
       <div style="font-size:12px;font-weight:500;">
         기존 데이터를 수정 중입니다 (신규 접수 아님). ${isExchangeReturn ? '불량명/사용부품을 확인·수정한 후 저장하세요.' : '추가 부품/불량을 추가한 후 하단 버튼을 누르세요.'}
@@ -29050,6 +29291,10 @@
       reinspectAnswerForHistory = answerEl ? answerEl.value.trim() : '';
     }
 
+    // (v128) 전환 수락으로 돌아온 건인지 — 기록 문구와 라벨을 재검수와 구분한다
+    const _lastToRepair = (Array.isArray(c.statusHistory) ? c.statusHistory : []).filter(h => h && h.toStage === '수리대기').slice(-1)[0];
+    const _fromSw = !!(_lastToRepair && _lastToRepair.action === '전환수락');
+
     const historyEntry = {
       changedAt: new Date().toISOString(),
       changedBy: NAS_USER || '관리자',
@@ -29068,7 +29313,7 @@
               ? (reinspectAnswerForHistory ? `[재검수 답변] ${reinspectAnswerForHistory}` : '')
               : (reinspectAnswerForHistory
                   ? `[재검수 답변] ${reinspectAnswerForHistory}`
-                  : '[수리완료] 재검수 추가 점검 완료')),
+                  : (_fromSw ? '[수리완료] 전환 수락 후 수정 저장' : '[수리완료] 재검수 추가 점검 완료'))),
       action: isExchangeReturn ? '수리정보저장' : isPaid ? '추가입금 안내' : (freeToDeposit ? '추가입금 안내' : '수리완료'),
     };
 
@@ -29122,7 +29367,7 @@
       // (v21) 무상 재검수 케이스: 라벨 누적 "재검수완료" + "수리완료"
       // (v23) dedup — 이미 actionStatus에 같은 라벨 있으면 1개만 유지
       const prevActionStatus = Array.isArray(c.actionStatus) ? c.actionStatus.slice() : [];
-      updateData.actionStatus = dedupActionStatus([...prevActionStatus, '재검수완료', '수리완료']);
+      updateData.actionStatus = dedupActionStatus([...prevActionStatus, ...(_fromSw ? ['수리완료'] : ['재검수완료', '수리완료'])]);
       // (v21) 재검수 답변 누적 저장 (선택 입력 — 비어있어도 진행)
       const answerEl = document.getElementById('dashReinspectAnswer');
       const reinspectAnswer = answerEl ? answerEl.value.trim() : '';
@@ -29264,6 +29509,14 @@
       if (typeof window.dashShowMenu === 'function') {
         window.dashShowMenu('dashboard');
       }
+      // (v128) 수정한 내용으로 수리내역서를 다시 출력 (AS 건만, 확인요청·교환/반품 제외)
+      try {
+        const _merged = { ...c, ...updateData, id: c.id, _docId: c._docId || c.id };
+        if (!isExchangeReturn && c.type === 'AS' && String(_merged.repairType || '') !== '확인요청'
+            && typeof window.dashPrintRepairReport === 'function') {
+          window.dashPrintRepairReport(_merged, { autoPrint: true });
+        }
+      } catch (pe) { console.warn('수정 후 수리내역서 출력 실패:', pe); }
     } catch (e) {
       console.error('수정 저장 실패:', e);
       showToast('수정 저장 실패: ' + (e.message || e), 'error');
